@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fff8e8">
-<meta name="description" content="Fourteen original mini-games, experiments and adventures. Pick a game and have fun.">
+<meta name="description" content="Twenty-two original mini-games, experiments and adventures. Pick a game and have fun.">
 <title>Captain.fun — Mini-Games & Experiments</title>
 <style>
 
@@ -130,7 +130,15 @@ const games=[
  ["history","🦖","Rewrite History","Build a civilization.","#b5e6de"],
  ["delivery","📦","The Mystery Delivery","Discover hidden treasures.","#f7c8a9"],
  ["human","🏙️","The Last Human","Explore an abandoned city.","#b9d6ff"],
- ["court","⚖️","The Ridiculous Courtroom","Investigate absurd crimes.","#e3c9ef"]
+ ["court","⚖️","The Ridiculous Courtroom","Investigate absurd crimes.","#e3c9ef"],
+ ["skyobby","☁️","Sky Obby Challenge","Leap across floating platforms.","#a9ddff"],
+ ["citydash","🏃","City Dash","Dodge barriers in a fast city run.","#b9d9ff"],
+ ["jewel","💎","Jewel Match","Swap gems to make matching lines.","#d8c6ff"],
+ ["waterslide","🌊","Water Slide Rush","Steer through gates on a wild slide.","#a8edee"],
+ ["stack","🧱","Perfect Stack","Drop blocks with perfect timing.","#ffd4a5"],
+ ["farm","🌻","Happy Farm","Plant, water and harvest your crops.","#c7efb2"],
+ ["escape","🗝️","Mystery Escape","Solve the room's clues to unlock the door.","#d7c7b8"],
+ ["minigolf","⛳","Mini Golf Masters","Aim your putt and sink the ball.","#bde8c5"]
 ];
 
 function save(key,value){
@@ -201,7 +209,7 @@ function home(){
  current="home";
  app.innerHTML=`
  <h1>captain<span>.fun</span></h1>
- <p class="tag">14 original mini-games, experiments and adventures.</p>
+ <p class="tag">22 original mini-games, experiments and adventures.</p>
   <p class="center">Choose a game to jump in. Your progress is saved on this device where supported.</p>
  <div class="center">
  <button onclick="toggleSound()" id="soundButton">
@@ -216,7 +224,7 @@ function home(){
  </button>`).join("")}
  </div>
  <footer>
- <p>14 games. Endless curiosity.</p>
+ <p>22 games. Endless curiosity.</p>
  <p>Created by Captain, Bube & Chris</p>
  <p>Captain.fun V7</p>
  </footer>`;
@@ -1484,6 +1492,124 @@ function court(){
 }
 
 /* =================================
+ 15 NEW ORIGINAL ARCADE GAMES
+================================= */
+
+function arcadeShell(id,subtitle,stats,buttons,draw,update,tap){
+ const old=load("new-"+id,{best:0,progress:0});
+ let score=0,over=false,elapsed=0;
+ show(`<p class="center">${subtitle}</p>${hud(stats)}${canvas(720,420)}<div class="controls">${buttons.map(b=>`<button id="${b[0]}">${b[1]}</button>`).join("")}</div><p class="center">Best: <b id="bestScore">${old.best||0}</b> · Progress saved on this device.</p><div id="result"></div>`);
+ const c=$("gameCanvas"),ctx=c.getContext("2d");
+ const keys=keyboard();
+ function award(n){score=Math.max(0,Math.floor(n));stat(0,"Score: "+score);if(score>old.best){old.best=score;save("new-"+id,old);$("bestScore").textContent=score;}}
+ function finish(message,won=true){if(over)return;over=true;result(message+" · Score: "+score,won);save("new-"+id,{best:Math.max(old.best,score),progress:Math.max(old.progress,score)});beep(won?760:180,.16);}
+ buttons.forEach(([bid],i)=>{const b=$(bid);if(b)b.addEventListener("click",()=>{if(tap)tap(bid);});});
+ listen(c,"pointerdown",e=>{const p=point(c,e);if(tap)tap("canvas",p);});
+ let last=performance.now();
+ function tick(now){if(over)return;const dt=Math.min(.04,(now-last)/1000);last=now;elapsed+=dt;update(dt,keys,elapsed,award,finish);draw(ctx,elapsed,score);frame=requestAnimationFrame(tick);}
+ frame=requestAnimationFrame(tick);
+ return {keys,award,finish,get score(){return score},get over(){return over},ctx,canvas:c};
+}
+
+function skyobby(){
+ let x=100,y=300,vy=0,ground=false,plats=[[30,360,150],[230,300,120],[410,240,120],[585,175,105]],camera=0;
+ const g=arcadeShell("skyobby","Jump across the floating islands. Reach the golden flag!",["Distance: 0","Best: 0"],[["jump","JUMP"],["left","◀"],["right","▶"]],(c)=>{
+ c.fillStyle="#83d7ff";c.fillRect(0,0,720,420);for(let i=0;i<8;i++){circle(c,(i*127+40)%720,70+(i%3)*35,24,"rgba(255,255,255,.55)");}
+ c.fillStyle="#5c9d62";plats.forEach(p=>{rect(c,p[0]-camera,p[1],p[2],18,"#7bdb83");rect(c,p[0]-camera,p[1]+18,p[2],10,"#a56a48");});text(c,"🏁",660-camera,140,35);circle(c,x-camera,y,16,"#ff704d");circle(c,x-camera,y-20,10,"#ffd7ae");
+ },(dt,k,t,award,finish)=>{
+ if(k.has("arrowleft")||k.has("a"))x-=190*dt;if(k.has("arrowright")||k.has("d"))x+=190*dt;
+ vy+=700*dt;y+=vy*dt;ground=false;plats.forEach(p=>{if(x+12>p[0]&&x-12<p[0]+p[2]&&y+16>=p[1]&&y+16<=p[1]+22&&vy>0){y=p[1]-16;vy=0;ground=true;}});
+ x=Math.max(12,Math.min(710,x));if(y>445)finish("You fell! Try the jumps again",false);award(Math.max(0,x-100));stat(0,"Distance: "+Math.max(0,Math.floor(x-100)));
+ if(x>650)finish("Sky island champion!",true);
+ },(id)=>{if(id==="jump"||id==="canvas"){if(ground||y>330){vy=-390;ground=false;beep(500);}}else if(id==="left")x-=28;else if(id==="right")x+=28;});
+}
+
+function drift(){
+ let x=360,angle=0,speed=0,lap=0,track=0;
+ arcadeShell("drift","Hold a smooth racing line. Steer with arrows or the buttons.",["Drift score: 0","Speed: 0"],[["steerL","◀ LEFT"],["gas","ACCELERATE"],["steerR","RIGHT ▶"],["brake","BRAKE"]],(c,t,score)=>{
+ c.fillStyle="#78b86b";c.fillRect(0,0,720,420);c.beginPath();c.ellipse(360,210,255,155,0,0,Math.PI*2);c.fillStyle="#555b65";c.fill();c.beginPath();c.ellipse(360,210,160,75,0,0,Math.PI*2);c.fillStyle="#78b86b";c.fill();c.beginPath();c.ellipse(360,210,207,112,0,0,Math.PI*2);c.strokeStyle="#f7f0d5";c.setLineDash([22,18]);c.lineWidth=4;c.stroke();c.setLineDash([]);c.save();c.translate(360+Math.cos(angle)*205,210+Math.sin(angle)*110);c.rotate(angle+Math.PI/2);rect(c,-14,-24,28,48,"#ed4c39");rect(c,-10,-18,20,15,"#bdeaff");c.restore();text(c,"DRIFT CIRCUIT",360,35,20);
+ },(dt,k,t,award)=>{let steer=(k.has("arrowleft")||k.has("a")?-1:0)+(k.has("arrowright")||k.has("d")?1:0);speed=Math.max(0,Math.min(260,speed+((k.has(" ")||k.has("arrowup")||k.has("w")?1:0)-.45)*100*dt));angle+=steer*dt*(.6+speed/180);if(Math.abs(steer)&&speed>80)track+=Math.abs(steer)*speed*dt*.16;award(track);stat(0,"Drift score: "+Math.floor(track));stat(1,"Speed: "+Math.floor(speed));},id=>{if(id==="steerL")angle-=.16;if(id==="steerR")angle+=.16;if(id==="gas")speed=Math.min(260,speed+22);if(id==="brake")speed=Math.max(0,speed-30);});
+}
+
+function basketball(){
+ let ball={x:360,y:340,vx:0,vy:0},shots=0,made=0,aim=0,power=0,charging=false;
+ const g=arcadeShell("basketball","Tap the ball to shoot. Score as many baskets as you can in 30 seconds.",["Baskets: 0","Time: 30"],[["shoot","SHOOT"],["aimL","AIM ◀"],["aimR","AIM ▶"]],(c,t)=>{c.fillStyle="#bde6ff";c.fillRect(0,0,720,420);rect(c,0,365,720,55,"#d8b78b");rect(c,510,120,10,100,"#f4f4f4");rect(c,465,205,100,8,"#ed5b43");c.strokeStyle="#fff";c.lineWidth=3;c.strokeRect(485,130,65,75);circle(c,ball.x,ball.y,17,"#f28b28");c.strokeStyle="#6b3b16";c.beginPath();c.moveTo(ball.x-16,ball.y);c.lineTo(ball.x+16,ball.y);c.moveTo(ball.x,ball.y-16);c.lineTo(ball.x,ball.y+16);c.stroke();text(c,"Aim",360,35,20);rect(c,340,340,40,5,"#ffdf5c");},(dt,k,t,award,finish)=>{if(t>30){finish("Final score: "+made+(made>=8?" — star shooter!":" — keep practising"),made>0);return;}if(ball.vy||ball.vx){ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.vy+=400*dt;if(ball.y<220&&ball.x>460&&ball.x<570&&ball.vy>0){made++;ball={x:360,y:340,vx:0,vy:0};beep(850);stat(0,"Baskets: "+made);}if(ball.y>420||ball.x<0||ball.x>720){ball={x:360,y:340,vx:0,vy:0};}}stat(1,"Time: "+Math.max(0,Math.ceil(30-t)));award(made);},id=>{if(id==="aimL")aim=Math.max(-.7,aim-.12);if(id==="aimR")aim=Math.min(.7,aim+.12);if(id==="shoot"||id==="canvas"){if(!ball.vy){shots++;ball.vx=aim*390;ball.vy=-430;beep(420);}}});
+}
+
+function petparadise(){
+ let pet=load("petparadise-state",{h:65,f:55,e:50,days:1});
+ show(`<p class="center">Look after your pet. Keep all three needs healthy!</p>${hud(["Happiness: "+pet.h,"Food: "+pet.f,"Energy: "+pet.e])}<div class="panel center"><div style="font-size:110px" id="petFace">🐶</div><p id="petMood">Your pet is ready to play.</p><div class="controls"><button id="feed">🍎 Feed</button><button id="play">🎾 Play</button><button id="rest">🛏️ Rest</button><button id="clean">🫧 Clean</button></div><p>Care days: <b id="petDays">${pet.days}</b></p><div id="result"></div></div>`);
+ function update(){pet.h=Math.max(0,Math.min(100,pet.h));pet.f=Math.max(0,Math.min(100,pet.f));pet.e=Math.max(0,Math.min(100,pet.e));stat(0,"Happiness: "+pet.h);stat(1,"Food: "+pet.f);stat(2,"Energy: "+pet.e);$("petMood").textContent=pet.h>75?"Your pet is delighted!":pet.f<25?"Your pet is hungry.":pet.e<25?"Your pet needs a nap.":"Your pet is doing well.";$("petFace").textContent=pet.h>75?"🐶💖":"🐶";save("petparadise-state",pet);}
+ $("feed").onclick=()=>{pet.f+=24;pet.h+=5;beep(600);update()};$("play").onclick=()=>{if(pet.e<15){$("petMood").textContent="Too tired to play — let your pet rest.";return;}pet.h+=20;pet.e-=16;pet.f-=8;beep(720);update()};$("rest").onclick=()=>{pet.e+=30;pet.h+=5;update()};$("clean").onclick=()=>{pet.h+=12;pet.f-=3;update()};every(()=>{pet.f-=2;pet.e-=1;pet.h-=1;update()},5000);update();
+}
+
+function restaurant(){
+ let d=load("restaurant-state",{cash:0,level:1,served:0});
+ show(`<p class="center">Serve hungry guests, earn coins and upgrade your little restaurant.</p>${hud(["Coins: £"+d.cash,"Level: "+d.level,"Guests served: "+d.served])}<div class="panel center"><div style="font-size:90px">🍽️</div><h2 id="order">A customer wants a meal!</h2><div class="controls"><button id="serve">🍔 Serve meal</button><button id="upgrade">⭐ Upgrade (£${d.level*30})</button></div><p id="restaurantTip">Each upgrade increases your earnings per customer.</p><div id="result"></div></div>`);
+ function paint(){stat(0,"Coins: £"+d.cash);stat(1,"Level: "+d.level);stat(2,"Guests served: "+d.served);$("upgrade").textContent="⭐ Upgrade (£"+(d.level*30)+")";save("restaurant-state",d)}
+ $("serve").onclick=()=>{d.cash+=d.level*8;d.served++;$("order").textContent=["Order up! Delicious!","Another happy customer!","The dining room is buzzing!"][d.served%3];beep(650);paint()};$("upgrade").onclick=()=>{let cost=d.level*30;if(d.cash>=cost){d.cash-=cost;d.level++;beep(820);paint()}else $("restaurantTip").textContent="You need £"+cost+" for the next upgrade."};paint();
+}
+
+function citydash(){
+ let px=360,lane=1,obs=[],distance=0,spawn=0;
+ const g=arcadeShell("citydash","Switch lanes to dodge roadworks and collect stars.",["Distance: 0","Stars: 0"],[["laneL","◀ LEFT"],["jump","JUMP"],["laneR","RIGHT ▶"]],(c,t,score)=>{c.fillStyle="#9bd5ff";c.fillRect(0,0,720,420);rect(c,120,0,480,420,"#555b69");for(let y=(t*220)%80-80;y<420;y+=80){rect(c,355,y,10,42,"#fff1a8");}for(const o of obs){text(c,o.type==="star"?"⭐":"🚧",o.lane*160+200,o.y,34);}text(c,"🏃",px,345,38);},(dt,k,t,award,finish)=>{distance+=dt*12;spawn-=dt;if(spawn<=0){obs.push({lane:Math.floor(Math.random()*3),y:-20,type:Math.random()<.25?"star":"barrier"});spawn=.85;}obs.forEach(o=>o.y+=250*dt);obs=obs.filter(o=>o.y<450);if(obs.some(o=>o.lane===lane&&o.y>315&&o.y<370&&o.type==="barrier")){finish("Road blocked! You ran "+Math.floor(distance)+" metres.",false)}obs=obs.filter(o=>{if(o.lane===lane&&o.y>315&&o.y<370&&o.type==="star"){distance+=4;return false}return true});px=lane*160+200;award(distance);stat(0,"Distance: "+Math.floor(distance));},id=>{if(id==="laneL")lane=Math.max(0,lane-1);if(id==="laneR")lane=Math.min(2,lane+1);if(id==="jump")lane=(lane+1)%3;});
+}
+
+function jewel(){
+ let vals=["🔴","🔵","🟢","🟡","🟣","💎"],board=[],moves=20,points=0,selected=-1;
+ for(let i=0;i<49;i++)board.push(Math.floor(Math.random()*vals.length));
+ show(`<p class="center">Swap two neighbouring gems. Make rows or columns of three or more.</p>${hud(["Points: 0","Moves: 20"])}<div id="jewelBoard" class="memory" style="grid-template-columns:repeat(7,1fr);max-width:570px"></div><div id="result"></div>`);
+ function draw(){stat(0,"Points: "+points);stat(1,"Moves: "+moves);$("jewelBoard").innerHTML=board.map((v,i)=>`<button data-jewel="${i}" class="${selected===i?"open":""}" style="background:${selected===i?"#fff":"#8466df"}">${vals[v]}</button>`).join("");document.querySelectorAll("[data-jewel]").forEach(b=>b.onclick=()=>pick(+b.dataset.jewel));}
+ function pick(i){if(selected<0){selected=i;draw();return;}let a=selected,b=i;selected=-1;if(Math.abs(a-b)===1||Math.abs(a-b)===7){[board[a],board[b]]=[board[b],board[a]];let matched=new Set();for(let r=0;r<7;r++)for(let c=0;c<7;c++){let q=r*7+c;if(c<5&&board[q]===board[q+1]&&board[q]===board[q+2]){for(let n=0;n<3;n++)matched.add(q+n)}if(r<5&&board[q]===board[q+7]&&board[q]===board[q+14]){for(let n=0;n<3;n++)matched.add(q+n*7)}}if(matched.size){points+=matched.size*10;matched.forEach(q=>board[q]=Math.floor(Math.random()*vals.length));beep(700)}else{[board[a],board[b]]=[board[b],board[a]];}moves--;if(moves<=0){result("Jewel master! You scored "+points,points>0);save("new-jewel",{best:Math.max(points,load("new-jewel",{best:0}).best||0),progress:points});}draw();}else{selected=i;draw();}}
+ draw();
+}
+
+function waterslide(){
+ let x=360,score=0,gateY=-50,gateX=360,dir=1,misses=0;
+ arcadeShell("waterslide","Steer your float through the rings. Miss three and the ride ends.",["Rings: 0","Misses: 0"],[["slideL","◀ LEFT"],["slideR","RIGHT ▶"]],(c,t)=>{c.fillStyle="#77dff0";c.fillRect(0,0,720,420);c.fillStyle="#26a9d1";c.beginPath();c.moveTo(100,0);c.lineTo(620,0);c.lineTo(500,420);c.lineTo(220,420);c.fill();for(let i=0;i<7;i++){circle(c,360+Math.sin(t*2+i)*90,40+i*60,12,"rgba(255,255,255,.35)");}c.strokeStyle="#ffef7b";c.lineWidth=12;c.beginPath();c.ellipse(gateX,gateY,75,24,0,0,Math.PI*2);c.stroke();text(c,"🛟",x,340,36);},(dt,k,t,award,finish)=>{if(k.has("arrowleft")||k.has("a"))x-=230*dt;if(k.has("arrowright")||k.has("d"))x+=230*dt;x=Math.max(235,Math.min(485,x));gateY+=190*dt;gateX+=dir*90*dt;if(gateX<270||gateX>450)dir*=-1;if(gateY>350){if(Math.abs(x-gateX)<70){score++;beep(700)}else misses++;gateY=-50;gateX=330+Math.random()*60;stat(0,"Rings: "+score);stat(1,"Misses: "+(misses||0));award(score);if(misses>=3)finish("Splash landing! You passed "+score+" rings.",score>0);}},id=>{if(id==="slideL")x-=30;if(id==="slideR")x+=30;});
+}
+
+function penaltycup(){
+ let round=1,goals=0,keeper=1,aim=1;
+ const g=arcadeShell("penaltycup","Choose a corner, then shoot. Win five rounds to lift the cup.",["Goals: 0","Round: 1"],[["leftCorner","◀ LEFT"],["shootGoal","SHOOT"],["rightCorner","RIGHT ▶"]],(c)=>{c.fillStyle="#78b96b";c.fillRect(0,0,720,420);rect(c,180,45,360,190,"#fff");rect(c,190,55,340,170,"#80c5ed");for(let x=260;x<500;x+=80)rect(c,x,55,3,170,"rgba(255,255,255,.8)");for(let y=110;y<220;y+=55)rect(c,190,y,340,3,"rgba(255,255,255,.8)");text(c,"🧤",190+keeper*170,190,44);text(c,"⚽",360,340,36);},(dt,k,t,award,finish)=>{stat(0,"Goals: "+goals);stat(1,"Round: "+round);award(goals);},id=>{if(id==="leftCorner")aim=0;if(id==="rightCorner")aim=2;if(id==="shootGoal"){keeper=Math.floor(Math.random()*3);if(aim!==keeper){goals++;beep(800)}else beep(160);round++;if(round>5)g.finish("World Cup final: "+goals+" goals out of 5!",goals>=3);else{stat(0,"Goals: "+goals);stat(1,"Round: "+round);}}});
+}
+
+function stack(){
+ let width=220,x=250,dir=1,level=0,blocks=[],speed=180;
+ const g=arcadeShell("stack","Tap DROP when the moving block lines up. Keep your tower tall.",["Height: 0","Best: 0"],[["drop","DROP"]],(c)=>{c.fillStyle="#c8e7ff";c.fillRect(0,0,720,420);rect(c,180,365,360,18,"#8d684c");blocks.forEach((b,i)=>rect(c,b.x,365-(i+1)*28,b.w,26,["#ff7b66","#ffd05c","#73c9a2","#8a9cff"][i%4]));rect(c,x,337-level*28,width,26,"#ed6a54");text(c,"LEVEL "+level,360,45,26);},(dt,k,t,award)=>{x+=dir*speed*dt;if(x<180||x+width>540)dir*=-1;stat(0,"Height: "+level);award(level);},id=>{if(id==="drop"){let base=blocks.length?blocks[blocks.length-1]:{x:180,w:360};let left=Math.max(x,base.x),right=Math.min(x+width,base.x+base.w),w=right-left;if(w<12){g.finish("Tower toppled at level "+level,false);return;}blocks.push({x:left,w});x=left;width=w;level++;speed+=10;beep(500+level*25);if(level>=18)g.finish("Perfect tower! 18 levels high!",true);}});
+}
+
+function farm(){
+ let coins=load("farm-coins",0),plants=load("farm-plants",[0,0,0,0,0,0]);
+ show(`<p class="center">Tap a plot to plant. Water growing crops, then harvest for coins.</p>${hud(["Coins: "+coins,"Harvests: 0"])}<div class="grid" id="farmPlots" style="grid-template-columns:repeat(3,1fr)"></div><p class="center">Seeds are free. Watering helps crops grow faster.</p><div id="result"></div>`);
+ let harvested=load("farm-harvests",0);
+ function paint(){stat(0,"Coins: "+coins);stat(1,"Harvests: "+harvested);$("farmPlots").innerHTML=plants.map((v,i)=>`<button class="tile center" data-plot="${i}"><div class="art" style="background:#d5efbb">${v===0?"🟫":v===1?"🌱":v===2?"🌿":"🌻"}</div><b>${v===0?"Plant seed":v===3?"Harvest":"Water crop"}</b></button>`).join("");document.querySelectorAll("[data-plot]").forEach(b=>b.onclick=()=>{let i=+b.dataset.plot;if(plants[i]===0)plants[i]=1;else if(plants[i]===1)plants[i]=2;else if(plants[i]===2)plants[i]=3;else{plants[i]=0;coins+=12;harvested++;beep(750)}save("farm-coins",coins);save("farm-plants",plants);save("farm-harvests",harvested);paint()})}
+ paint();
+}
+
+function bmx(){
+ let x=90,y=290,vy=0,ground=290,dist=0,obstacles=[],timer=0;
+ const g=arcadeShell("bmx","Ride over the hills. Tap JUMP or press Space to clear obstacles.",["Distance: 0","Jumps: 0"],[["bmxjump","JUMP"],["bmxleft","◀"],["bmxright","▶"]],(c,t)=>{c.fillStyle="#9bd7ff";c.fillRect(0,0,720,420);c.fillStyle="#78ad65";c.beginPath();c.moveTo(0,320);for(let i=0;i<8;i++)c.lineTo(i*110,290+Math.sin(i+t)*24);c.lineTo(720,420);c.fill();obstacles.forEach(o=>text(c,"🪨",o.x,310,28));text(c,"🚴",x,y,40);},(dt,k,t,award,finish)=>{dist+=dt*24;x=120+Math.min(450,dist*1.2);vy+=600*dt;y+=vy*dt;if(y>ground){y=ground;vy=0;}timer-=dt;if(timer<=0){obstacles.push({x:760});timer=1.7;}obstacles.forEach(o=>o.x-=240*dt);obstacles=obstacles.filter(o=>o.x>-30);if(obstacles.some(o=>o.x>x+25&&o.x<x+55&&y>ground-15))finish("Trail complete! Distance: "+Math.floor(dist),dist>10);award(dist);stat(0,"Distance: "+Math.floor(dist));},id=>{if(id==="bmxjump"||id==="canvas"){if(y>=ground-1){vy=-410;beep(480)}}if(id==="bmxleft")x=Math.max(80,x-15);if(id==="bmxright")x=Math.min(500,x+15);});
+}
+
+function escape(){
+ let found=load("escape-clues",[]),answer=["moon","key","seven"],inputs=["moon","key","seven"];
+ show(`<p class="center">Three clues guard the exit. Find the answers and enter the three-word code.</p><div class="panel"><h2>🕯️ The Locked Study</h2><div class="rule">Clue 1: I shine at night but make no light of my own.</div><div class="rule">Clue 2: I turn without moving and open what is closed.</div><div class="rule">Clue 3: The number of days in one week.</div><div class="controls"><input id="code1" placeholder="Clue 1"><input id="code2" placeholder="Clue 2"><input id="code3" placeholder="Clue 3"></div><div class="center"><button id="unlock">Unlock the door</button></div><p id="escapeHint" class="center">Search your knowledge. The answers are simple!</p><div id="result"></div></div>`);
+ $("unlock").onclick=()=>{let vals=["code1","code2","code3"].map(id=>$(id).value.trim().toLowerCase());if(vals.every((v,i)=>v===answer[i])){save("escape-clues",[1,1,1]);result("The door opens. You escaped!",true)}else{$("escapeHint").textContent="Not quite. Check each clue and try again.";beep(170)}};
+}
+
+function beat(){
+ let notes=[],hits=0,misses=0,time=0,spawn=0;
+ const g=arcadeShell("beat","Press SPACE or tap HIT when a note reaches the glowing line.",["Hits: 0","Misses: 0"],[["hitBeat","HIT 🎵"]],(c,t)=>{c.fillStyle="#211c45";c.fillRect(0,0,720,420);rect(c,0,330,720,6,"#fff27a");notes.forEach(n=>{circle(c,n.x,n.y,17,n.color);text(c,n.key,n.x,n.y+7,18,"#211c45")});text(c,"BEAT MASTER",360,45,26);},(dt,k,t,award,finish)=>{time+=dt;spawn-=dt;if(spawn<=0){notes.push({x:150+Math.floor(Math.random()*5)*105,y:-10,key:["A","S","D","F","J"][Math.floor(Math.random()*5)],color:["#ff8b91","#77d8ff","#a9f08d"][Math.floor(Math.random()*3)]});spawn=.72;}notes.forEach(n=>n.y+=210*dt);if(notes.some(n=>n.y>380)){notes=notes.filter(n=>{if(n.y>380){misses++;return false}return true});}if(k.has(" ")){hit();k.delete(" ");}stat(0,"Hits: "+hits);stat(1,"Misses: "+misses);award(hits*10);if(time>35)finish("Rhythm run: "+hits+" hits and "+misses+" misses.",hits>=10);},id=>{if(id==="hitBeat"||id==="canvas")hit();});
+ function hit(){let i=notes.findIndex(n=>n.y>285&&n.y<365);if(i>=0){notes.splice(i,1);hits++;beep(650+hits%5*60)}else{misses++;beep(150)}}
+}
+
+function minigolf(){
+ let ball={x:100,y:320},vx=0,vy=0,strokes=0,aim=0,power=0;
+ const g=arcadeShell("minigolf","Aim with the arrows, set power, then putt into the cup.",["Strokes: 0","Hole: 1"],[["golfL","AIM ◀"],["golfPower","POWER +"],["putt","PUTT"],["golfR","▶"]],(c,t)=>{c.fillStyle="#75b96c";c.fillRect(0,0,720,420);rect(c,25,80,670,280,"#8ed27d");rect(c,570,80,22,280,"#e5d5a3");circle(c,625,205,15,"#182333");circle(c,ball.x,ball.y,9,"#fff");c.strokeStyle="#f8df70";c.beginPath();c.moveTo(ball.x,ball.y);c.lineTo(ball.x+Math.cos(aim)*power*.35,ball.y+Math.sin(aim)*power*.35);c.stroke();text(c,"HOLE 1",625,55,18);},(dt,k,t,award,finish)=>{ball.x+=vx*dt;ball.y+=vy*dt;vx*=Math.pow(.985,dt*60);vy*=Math.pow(.985,dt*60);if(ball.x<35||ball.x>685)vx*=-.65;if(ball.y<90||ball.y>350)vy*=-.65;if(Math.hypot(ball.x-625,ball.y-205)<19&&Math.hypot(vx,vy)<95){finish("Hole in "+strokes+" strokes!",strokes<=4);beep(850)}stat(0,"Strokes: "+strokes);award(Math.max(0,100-strokes*10));},id=>{if(id==="golfL")aim-=.12;if(id==="golfR")aim+=.12;if(id==="golfPower")power=Math.min(100,power+15);if(id==="putt"){if(Math.hypot(vx,vy)<10){vx=Math.cos(aim)*(power||55)*3;vy=Math.sin(aim)*(power||55)*3;strokes++;power=0;beep(430)}}});
+}
+
+/* =================================
  START CAPTAIN.FUN
 ================================= */
 
@@ -1501,7 +1627,10 @@ const starters={
  history:history,
  delivery:delivery,
  human:human,
- court:court
+ court:court,
+ skyobby:skyobby,drift:drift,basketball:basketball,petparadise:petparadise,
+ restaurant:restaurant,citydash:citydash,jewel:jewel,waterslide:waterslide,
+ penaltycup:penaltycup,stack:stack,farm:farm,bmx:bmx,escape:escape,beat:beat,minigolf:minigolf
 };
 
 home();
