@@ -96,6 +96,19 @@ footer{padding:15px 0 28px;font-size:14px}
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
+
+#jewelWrap{max-width:560px;margin:18px auto}
+#jewelBoard{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;width:100%;touch-action:manipulation}
+#jewelBoard button{aspect-ratio:1;min-width:0;padding:0;border:2px solid #352b54;border-radius:14px;background:linear-gradient(145deg,#9b7bf0,#6747bd);box-shadow:0 4px 0 #352b54;color:white;font-size:clamp(19px,4.4vw,34px);display:grid;place-items:center;transition:transform .12s,background .12s;user-select:none}
+#jewelBoard button:active{transform:translateY(3px);box-shadow:0 1px 0 #352b54}
+#jewelBoard button.selected{background:linear-gradient(145deg,#fff4a8,#ffc94f);outline:3px solid #30264a;outline-offset:1px;transform:scale(.94)}
+#jewelBoard button:disabled{opacity:1;cursor:default}
+#jewelBoard button.matched-gem{animation:jewelPop .22s ease}
+@keyframes jewelPop{50%{transform:scale(1.16)}}
+.jewel-help{max-width:560px;margin:12px auto;text-align:center;color:var(--muted)}
+.jewel-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+@media(max-width:480px){#jewelBoard{gap:4px}#jewelBoard button{border-radius:9px;border-width:1px;box-shadow:0 3px 0 #352b54}.jewel-help{font-size:14px}}
+
 </style>
 </head>
 <body>
@@ -1556,14 +1569,170 @@ function citydash(){
 }
 
 function jewel(){
- let vals=["🔴","🔵","🟢","🟡","🟣","💎"],board=[],moves=20,points=0,selected=-1;
- for(let i=0;i<49;i++)board.push(Math.floor(Math.random()*vals.length));
- show(`<p class="center">Swap two neighbouring gems. Make rows or columns of three or more.</p>${hud(["Points: 0","Moves: 20"])}<div id="jewelBoard" class="memory" style="grid-template-columns:repeat(7,1fr);max-width:570px"></div><div id="result"></div>`);
- function draw(){stat(0,"Points: "+points);stat(1,"Moves: "+moves);$("jewelBoard").innerHTML=board.map((v,i)=>`<button data-jewel="${i}" class="${selected===i?"open":""}" style="background:${selected===i?"#fff":"#8466df"}">${vals[v]}</button>`).join("");document.querySelectorAll("[data-jewel]").forEach(b=>b.onclick=()=>pick(+b.dataset.jewel));}
- function pick(i){if(selected<0){selected=i;draw();return;}let a=selected,b=i;selected=-1;if(Math.abs(a-b)===1||Math.abs(a-b)===7){[board[a],board[b]]=[board[b],board[a]];let matched=new Set();for(let r=0;r<7;r++)for(let c=0;c<7;c++){let q=r*7+c;if(c<5&&board[q]===board[q+1]&&board[q]===board[q+2]){for(let n=0;n<3;n++)matched.add(q+n)}if(r<5&&board[q]===board[q+7]&&board[q]===board[q+14]){for(let n=0;n<3;n++)matched.add(q+n*7)}}if(matched.size){points+=matched.size*10;matched.forEach(q=>board[q]=Math.floor(Math.random()*vals.length));beep(700)}else{[board[a],board[b]]=[board[b],board[a]];}moves--;if(moves<=0){result("Jewel master! You scored "+points,points>0);save("new-jewel",{best:Math.max(points,load("new-jewel",{best:0}).best||0),progress:points});}draw();}else{selected=i;draw();}}
- draw();
-}
+ const size=7;
+ const gems=["🔴","🔵","🟢","🟡","🟣","💎"];
+ let board=[],moves=20,points=0,selected=-1,locked=false,finished=false;
+ const saved=load("new-jewel",{best:0});
+ const best=Number(saved.best)||0;
 
+ function randomGem(){return Math.floor(Math.random()*gems.length)}
+ function makeBoard(){
+  board=Array(size*size).fill(0);
+  for(let r=0;r<size;r++)for(let c=0;c<size;c++){
+   let choices=gems.map((_,i)=>i).filter(v=>{
+    const horizontal=c>=2&&board[r*size+c-1]===v&&board[r*size+c-2]===v;
+    const vertical=r>=2&&board[(r-1)*size+c]===v&&board[(r-2)*size+c]===v;
+    return !horizontal&&!vertical;
+   });
+   board[r*size+c]=choices[Math.floor(Math.random()*choices.length)];
+  }
+ }
+ function findMatches(){
+  const found=new Set();
+  for(let r=0;r<size;r++){
+   let c=0;
+   while(c<size){
+    const v=board[r*size+c];let end=c+1;
+    while(end<size&&board[r*size+end]===v)end++;
+    if(end-c>=3)for(let x=c;x<end;x++)found.add(r*size+x);
+    c=end;
+   }
+  }
+  for(let c=0;c<size;c++){
+   let r=0;
+   while(r<size){
+    const v=board[r*size+c];let end=r+1;
+    while(end<size&&board[end*size+c]===v)end++;
+    if(end-r>=3)for(let y=r;y<end;y++)found.add(y*size+c);
+    r=end;
+   }
+  }
+  return found;
+ }
+ function hasMove(){
+  for(let i=0;i<board.length;i++){
+   const c=i%size;
+   for(const j of [c<size-1?i+1:-1,i+size<size*size?i+size:-1]){
+    if(j<0)continue;
+    [board[i],board[j]]=[board[j],board[i]];
+    const ok=findMatches().size>0;
+    [board[i],board[j]]=[board[j],board[i]];
+    if(ok)return true;
+   }
+  }
+  return false;
+ }
+ function ensureMoves(){
+  let attempts=0;
+  while(!hasMove()&&attempts++<30)makeBoard();
+ }
+ function paint(){
+  stat(0,"Points: "+points);
+  stat(1,"Moves: "+moves);
+  $("jewelBest").textContent="Best: "+Math.max(best,points);
+  $("jewelBoard").innerHTML=board.map((v,i)=>
+   `<button type="button" data-jewel="${i}" aria-label="Row ${Math.floor(i/size)+1}, column ${i%size+1}, ${gems[v]}" class="${selected===i?"selected":""}" ${locked||finished?"disabled":""}>${gems[v]}</button>`
+  ).join("");
+  $("jewelBoard").querySelectorAll("[data-jewel]").forEach(b=>{
+   b.addEventListener("click",()=>pick(Number(b.dataset.jewel)));
+  });
+ }
+ function finishGame(){
+  finished=true;
+  const newBest=Math.max(best,points);
+  save("new-jewel",{best:newBest,last:points});
+  $("jewelStatus").textContent="No moves left — final score: "+points+".";
+  result("Jewel master! You scored "+points+" points. Best: "+newBest+".",points>=100);
+  paint();
+ }
+ function settle(){
+  let chain=0;
+  const cascade=()=>{
+   const matched=findMatches();
+   if(!matched.size){
+    locked=false;
+    if(!hasMove()){
+     $("jewelStatus").textContent="No possible swaps — the board has been reshuffled.";
+     ensureMoves();
+    }else $("jewelStatus").textContent="Nice! Find your next match.";
+    paint();
+    return;
+   }
+   chain++;
+   points+=matched.size*10*chain;
+   matched.forEach(i=>{board[i]=null});
+   paint();
+   beep(Math.min(1000,520+chain*100),.09);
+   setTimeout(()=>{
+    for(let c=0;c<size;c++){
+     const remaining=[];
+     for(let r=size-1;r>=0;r--){
+      const v=board[r*size+c];
+      if(v!==null)remaining.push(v);
+     }
+     for(let r=size-1;r>=0;r--){
+      board[r*size+c]=remaining[size-1-r]??randomGem();
+     }
+    }
+    paint();
+    setTimeout(cascade,110);
+   },130);
+  };
+  cascade();
+ }
+ function adjacent(a,b){
+  const ar=Math.floor(a/size),ac=a%size,br=Math.floor(b/size),bc=b%size;
+  return Math.abs(ar-br)+Math.abs(ac-bc)===1;
+ }
+ function pick(i){
+  if(locked||finished)return;
+  if(selected<0){selected=i;paint();return;}
+  const a=selected,b=i;
+  if(a===b){selected=-1;paint();return;}
+  if(!adjacent(a,b)){selected=i;paint();return;}
+  selected=-1;
+  [board[a],board[b]]=[board[b],board[a]];
+  if(!findMatches().size){
+   locked=true;
+   paint();
+   $("jewelStatus").textContent="That swap makes no match. Try another pair.";
+   setTimeout(()=>{
+    [board[a],board[b]]=[board[b],board[a]];
+    locked=false;paint();
+   },260);
+   return;
+  }
+  moves--;
+  locked=true;
+  $("jewelStatus").textContent="Match made! Keep the chains going.";
+  paint();
+  settle();
+  if(moves===0){
+   const wait=()=>{
+    if(locked){setTimeout(wait,100);return;}
+    finishGame();
+   };
+   setTimeout(wait,180);
+  }
+ }
+ makeBoard();
+ ensureMoves();
+ show(`<p class="center">Swap neighbouring gems to match three or more. Longer matches and chain reactions earn bonus points!</p>
+ ${hud(["Points: 0","Moves: 20"])}
+ <div id="jewelWrap">
+  <div class="hud"><strong id="jewelBest">Best: ${best}</strong><strong>Match 3+ gems</strong></div>
+  <div id="jewelBoard" aria-label="Jewel Match game board"></div>
+ </div>
+ <p class="jewel-help" id="jewelStatus" aria-live="polite">Choose a gem, then choose a neighbouring gem to swap.</p>
+ <div class="jewel-actions"><button id="jewelShuffle" type="button">🔀 Shuffle</button><button id="jewelNew" type="button">↻ New Game</button></div>
+ <div id="result"></div>`);
+ $("jewelShuffle").onclick=()=>{
+  if(locked||finished)return;
+  selected=-1;makeBoard();ensureMoves();$("jewelStatus").textContent="Fresh board — find a match!";paint();beep(520);
+ };
+ $("jewelNew").onclick=()=>openGame("jewel");
+ paint();
+}
 function waterslide(){
  let x=360,score=0,gateY=-50,gateX=360,dir=1,misses=0;
  arcadeShell("waterslide","Steer your float through the rings. Miss three and the ride ends.",["Rings: 0","Misses: 0"],[["slideL","◀ LEFT"],["slideR","RIGHT ▶"]],(c,t)=>{c.fillStyle="#77dff0";c.fillRect(0,0,720,420);c.fillStyle="#26a9d1";c.beginPath();c.moveTo(100,0);c.lineTo(620,0);c.lineTo(500,420);c.lineTo(220,420);c.fill();for(let i=0;i<7;i++){circle(c,360+Math.sin(t*2+i)*90,40+i*60,12,"rgba(255,255,255,.35)");}c.strokeStyle="#ffef7b";c.lineWidth=12;c.beginPath();c.ellipse(gateX,gateY,75,24,0,0,Math.PI*2);c.stroke();text(c,"🛟",x,340,36);},(dt,k,t,award,finish)=>{if(k.has("arrowleft")||k.has("a"))x-=230*dt;if(k.has("arrowright")||k.has("d"))x+=230*dt;x=Math.max(235,Math.min(485,x));gateY+=190*dt;gateX+=dir*90*dt;if(gateX<270||gateX>450)dir*=-1;if(gateY>350){if(Math.abs(x-gateX)<70){score++;beep(700)}else misses++;gateY=-50;gateX=330+Math.random()*60;stat(0,"Rings: "+score);stat(1,"Misses: "+(misses||0));award(score);if(misses>=3)finish("Splash landing! You passed "+score+" rings.",score>0);}},id=>{if(id==="slideL")x-=30;if(id==="slideR")x+=30;});
